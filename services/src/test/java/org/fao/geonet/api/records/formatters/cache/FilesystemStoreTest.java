@@ -33,26 +33,39 @@ import org.fao.geonet.api.records.formatters.FormatterWidth;
 import org.fao.geonet.kernel.GeonetworkDataDirectory;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.mockito.Mockito;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystem;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Set;
+import java.util.stream.Stream;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeTrue;
 
 public class FilesystemStoreTest {
 
@@ -60,6 +73,9 @@ public class FilesystemStoreTest {
     private FileSystem fileSystem;
     private FilesystemStore store;
     private GeonetworkDataDirectory geonetworkDataDirectory;
+
+    @Rule
+    public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     @Before
     public void setUp() throws Exception {
@@ -72,6 +88,72 @@ public class FilesystemStoreTest {
     public void tearDown() throws Exception {
         fileSystem.close();
         store.close();
+    }
+
+    private Key prepareIncompatibleCache(Path dir) throws IOException {
+        // A checksummed MVStore format 2 header triggers H2 error 90048. Random bytes signal corruption instead.
+        byte[] header = "H:2,blockSize:1000,format:2,version:1,fletcher:c5f688c2\n".getBytes(StandardCharsets.US_ASCII);
+        Mockito.when(geonetworkDataDirectory.getHtmlCacheDir()).thenReturn(dir);
+        store.setTesting(false);
+        Key key = new Key(1, "eng", FormatType.html, "full_view", true, FormatterWidth._100);
+        Files.createDirectories(store.getPrivatePath(key).getParent());
+        Files.createDirectories(store.getPublicPath(key).getParent());
+        Files.write(store.getPrivatePath(key), new byte[]{1});
+        Files.write(store.getPublicPath(key), new byte[]{2});
+        Files.write(dir.resolve("formatter-cache/info-store.mv.db"), Arrays.copyOf(header, 8192));
+        return key;
+    }
+
+    @Test
+    public void testRecoverIncompatibleCache() throws Exception {
+        Path dir = temporaryFolder.getRoot().toPath();
+        Key key = prepareIncompatibleCache(dir);
+        Path cache = dir.resolve("formatter-cache");
+        try {
+            assertNull(store.getPublished(key));
+            assertNull(store.get(key));
+            assertFalse(Files.exists(store.getPrivatePath(key)));
+            assertTrue(Files.isRegularFile(cache.resolve("info-store.mv.db")));
+
+            Path moved;
+            try (Stream<Path> entries = Files.list(dir)) {
+                moved = entries.filter(path -> path.getFileName().toString().matches("formatter-cache[.]incompatible-[0-9]+"))
+                    .findFirst().orElseThrow(AssertionError::new);
+            }
+            assertTrue(Files.isRegularFile(moved.resolve("info-store.mv.db")));
+            store.put(key, new StoreInfoAndData("new content", 10000, true));
+            assertEquals("new content", store.get(key).getDataAsString());
+            assertArrayEquals("new content".getBytes(StandardCharsets.UTF_8), store.getPublished(key));
+            assertArrayEquals(new byte[]{1}, Files.readAllBytes(moved.resolve(cache.relativize(store.getPrivatePath(key)))));
+            assertArrayEquals(new byte[]{2}, Files.readAllBytes(moved.resolve(cache.relativize(store.getPublicPath(key)))));
+        } finally {
+            if (store.metadataDb != null) {
+                store.metadataDb.createStatement().execute("SHUTDOWN");
+            }
+        }
+    }
+
+    @Test
+    public void testIncompatibleCacheMoveFailure() throws Exception {
+        Path dir = temporaryFolder.getRoot().toPath();
+        assumeTrue(dir.getFileSystem().supportedFileAttributeViews().contains("posix"));
+        Key key = prepareIncompatibleCache(dir);
+        Path index = dir.resolve("formatter-cache/info-store.mv.db");
+        byte[] original = Files.readAllBytes(index);
+        Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(dir);
+        try {
+            Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("r-x------"));
+            assumeFalse(Files.isWritable(dir));
+            SQLException error = assertThrows(SQLException.class, () -> store.getInfo(key));
+            assertEquals(90048, error.getErrorCode());
+            assertTrue(Arrays.stream(error.getSuppressed()).anyMatch(AccessDeniedException.class::isInstance));
+            assertNull(store.metadataDb);
+            assertArrayEquals(original, Files.readAllBytes(index));
+            assertArrayEquals(new byte[]{1}, Files.readAllBytes(store.getPrivatePath(key)));
+            assertArrayEquals(new byte[]{2}, Files.readAllBytes(store.getPublicPath(key)));
+        } finally {
+            Files.setPosixFilePermissions(dir, permissions);
+        }
     }
 
     @Test
