@@ -104,25 +104,25 @@ public class FilesystemStore implements PersistentStore {
 
             };
             String init = ";INIT=" + Joiner.on("\\;").join(initSql) + ";DB_CLOSE_DELAY=-1";
-            String dbPath = testing ? "mem:" + UUID.randomUUID() : getBaseCacheDir().resolve("info-store").toString();
+            Path dir = testing ? null : getBaseCacheDir();
+            String dbPath = dir == null ? "mem:" + UUID.randomUUID() : dir.resolve("info-store").toString();
             String url = "jdbc:h2:" + dbPath + init;
             try {
                 metadataDb = DriverManager.getConnection(url, "fsStore", "");
             } catch (SQLException e) {
-                if (e.getErrorCode() != ErrorCode.FILE_VERSION_ERROR_1 || testing) {
+                if (e.getErrorCode() != ErrorCode.FILE_VERSION_ERROR_1 || dir == null) {
                     throw e;
                 }
-                Log.warning(Geonet.FORMATTER, "Rebuilding incompatible formatter cache at " + dbPath);
-                Path dir = getBaseCacheDir();
+                Path moved = dir.resolveSibling(BASE_CACHE_DIR + ".incompatible-" + System.currentTimeMillis());
                 try {
-                    // Remove published and private content before discarding its index.
-                    IO.deleteFileOrDirectory(dir.resolve(PUBLIC));
-                    IO.deleteFileOrDirectory(dir.resolve(PRIVATE));
-                    for (String suffix : new String[]{".trace.db", ".temp.db", ".lock.db", ".mv.db"}) {
-                        Files.deleteIfExists(dir.resolve("info-store" + suffix));
-                    }
-                } catch (IOException ex) {
-                    throw new SQLException("Error deleting incompatible formatter cache", ex);
+                    // Keep the old index and content together without traversing links or junctions.
+                    Files.move(dir, moved);
+                    Log.warning(Geonet.FORMATTER, "Moved incompatible formatter cache to " + moved
+                        + ". This directory can be deleted.");
+                    Files.createDirectory(dir);
+                } catch (IOException | RuntimeException ex) {
+                    e.addSuppressed(ex);
+                    throw e;
                 }
                 metadataDb = DriverManager.getConnection(url, "fsStore", "");
             }

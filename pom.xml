@@ -580,11 +580,6 @@
         <artifactId>commons-email</artifactId>
         <version>1.5</version>
       </dependency>
-      <dependency>
-        <groupId>org.apache.xmlgraphics</groupId>
-        <artifactId>xmlgraphics-commons</artifactId>
-        <version>2.12</version>
-      </dependency>
       <!-- Align direct Batik dependencies and the entry points from FOP and AntiSamy. -->
       <dependency>
         <groupId>org.apache.xmlgraphics</groupId>
@@ -1869,7 +1864,7 @@
     <sshd.version>2.21.0</sshd.version>
     <xalan.version>2.7.3</xalan.version>
 
-    <fop.version>2.11</fop.version>
+    <fop.version>2.12</fop.version>
     <!-- Must track the pdfbox version that fop-pdf-images:${fop.version} itself depends on
          (see its POM), otherwise fox:external-document/PDF embedding fails at runtime with
          NoClassDefFoundError masked as "java.io.IOException: closed". -->
