@@ -30,6 +30,7 @@ import org.fao.geonet.kernel.GeonetworkDataDirectory;
 import org.fao.geonet.lib.Lib;
 import org.fao.geonet.utils.IO;
 import org.fao.geonet.utils.Log;
+import org.h2.api.ErrorCode;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import javax.annotation.Nonnull;
@@ -104,7 +105,27 @@ public class FilesystemStore implements PersistentStore {
             };
             String init = ";INIT=" + Joiner.on("\\;").join(initSql) + ";DB_CLOSE_DELAY=-1";
             String dbPath = testing ? "mem:" + UUID.randomUUID() : getBaseCacheDir().resolve("info-store").toString();
-            metadataDb = DriverManager.getConnection("jdbc:h2:" + dbPath + init, "fsStore", "");
+            String url = "jdbc:h2:" + dbPath + init;
+            try {
+                metadataDb = DriverManager.getConnection(url, "fsStore", "");
+            } catch (SQLException e) {
+                if (e.getErrorCode() != ErrorCode.FILE_VERSION_ERROR_1 || testing) {
+                    throw e;
+                }
+                Log.warning(Geonet.FORMATTER, "Rebuilding incompatible formatter cache at " + dbPath);
+                Path dir = getBaseCacheDir();
+                try {
+                    // Remove published and private content before discarding its index.
+                    IO.deleteFileOrDirectory(dir.resolve(PUBLIC));
+                    IO.deleteFileOrDirectory(dir.resolve(PRIVATE));
+                    for (String suffix : new String[]{".trace.db", ".temp.db", ".lock.db", ".mv.db"}) {
+                        Files.deleteIfExists(dir.resolve("info-store" + suffix));
+                    }
+                } catch (IOException ex) {
+                    throw new SQLException("Error deleting incompatible formatter cache", ex);
+                }
+                metadataDb = DriverManager.getConnection(url, "fsStore", "");
+            }
 
             try (
                 Statement statement = metadataDb.createStatement();

@@ -25,6 +25,8 @@ package org.fao.geonet.wro4j;
 import com.google.common.base.Joiner;
 import org.fao.geonet.ApplicationContextHolder;
 import org.fao.geonet.kernel.GeonetworkDataDirectory;
+import org.fao.geonet.utils.Log;
+import org.h2.api.ErrorCode;
 import ro.isdc.wro.WroRuntimeException;
 import ro.isdc.wro.cache.CacheKey;
 import ro.isdc.wro.cache.CacheStrategy;
@@ -33,6 +35,8 @@ import ro.isdc.wro.cache.impl.LruMemoryCacheStrategy;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.sql.*;
 import java.util.UUID;
 
@@ -100,9 +104,25 @@ public class DiskbackedCache implements CacheStrategy<CacheKey, CacheValue>, Clo
         String init = ";INIT=" + Joiner.on("\\;").join(initSql) + ";DB_CLOSE_ON_EXIT=FALSE;";
 
         try {
-            this.dbConnection = DriverManager.getConnection("jdbc:h2:" + path + init, "wro4jcache", "");
-        } catch (SQLException e) {
+            this.dbConnection = openCache(path, init);
+        } catch (SQLException | IOException e) {
             throw new WroRuntimeException("Error creating the wro4j disk-cache", e);
+        }
+    }
+
+    private Connection openCache(String path, String init) throws SQLException, IOException {
+        String url = "jdbc:h2:" + path + init;
+        try {
+            return DriverManager.getConnection(url, "wro4jcache", "");
+        } catch (SQLException e) {
+            if (e.getErrorCode() != ErrorCode.FILE_VERSION_ERROR_1) {
+                throw e;
+            }
+            Log.warning(GeonetworkWrojManagerFactory.WRO4J_LOG, "Rebuilding incompatible wro4j cache at " + path);
+            for (String suffix : new String[]{".trace.db", ".temp.db", ".lock.db", ".mv.db"}) {
+                Files.deleteIfExists(Paths.get(path + suffix));
+            }
+            return DriverManager.getConnection(url, "wro4jcache", "");
         }
     }
 

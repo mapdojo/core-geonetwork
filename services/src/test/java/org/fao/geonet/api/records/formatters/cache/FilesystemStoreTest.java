@@ -33,10 +33,13 @@ import org.fao.geonet.api.records.formatters.FormatterWidth;
 import org.fao.geonet.kernel.GeonetworkDataDirectory;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.mockito.Mockito;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystem;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -46,6 +49,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Arrays;
 import java.util.HashSet;
 
 import static org.junit.Assert.assertEquals;
@@ -61,6 +65,9 @@ public class FilesystemStoreTest {
     private FilesystemStore store;
     private GeonetworkDataDirectory geonetworkDataDirectory;
 
+    @Rule
+    public TemporaryFolder temporaryFolder = new TemporaryFolder();
+
     @Before
     public void setUp() throws Exception {
         createDataDir();
@@ -72,6 +79,33 @@ public class FilesystemStoreTest {
     public void tearDown() throws Exception {
         fileSystem.close();
         store.close();
+    }
+
+    @Test
+    public void testRecoverIncompatibleCache() throws Exception {
+        // A checksummed MVStore format 2 header triggers H2 error 90048. Random bytes signal corruption instead.
+        byte[] header = "H:2,blockSize:1000,format:2,version:1,fletcher:c5f688c2\n".getBytes(StandardCharsets.US_ASCII);
+        Path dir = temporaryFolder.getRoot().toPath();
+        Mockito.when(geonetworkDataDirectory.getHtmlCacheDir()).thenReturn(dir);
+        store.setTesting(false);
+        Key key = new Key(1, "eng", FormatType.html, "full_view", true, FormatterWidth._100);
+        Files.createDirectories(store.getPrivatePath(key).getParent());
+        Files.createDirectories(store.getPublicPath(key).getParent());
+        Files.createFile(store.getPrivatePath(key));
+        Files.createFile(store.getPublicPath(key));
+        Files.write(dir.resolve("formatter-cache/info-store.mv.db"), Arrays.copyOf(header, 8192));
+
+        try {
+            assertNull(store.getPublished(key));
+            assertFalse(Files.exists(store.getPrivatePath(key)));
+            store.put(key, new StoreInfoAndData("new content", 10000, true));
+            assertEquals("new content", store.get(key).getDataAsString());
+            assertNotNull(store.getPublished(key));
+        } finally {
+            if (store.metadataDb != null) {
+                store.metadataDb.createStatement().execute("SHUTDOWN");
+            }
+        }
     }
 
     @Test
