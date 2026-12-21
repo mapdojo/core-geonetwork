@@ -22,16 +22,16 @@ public class SQLServerMigrationTest {
     public void validateBothTablesBeforeDuplicateScansAndGuardedDdl() throws IOException {
         List<String> sql = split(Files.readAllLines(MIGRATION));
         assertEquals(78, sql.size());
-        // Ignore indentation in the assertions only, after DbLib splitting.
+        String pageKey = "UK_gifmlyjmyfwsra7xn1crud03t";
+        String linksKey = "UK_fwi9l3n3vcxonf7c3x1ntdivx";
+        // Preserve spaces inside the catalog literals when checking the validation statements.
+        checkValidation("SPG_Page", "link", pageKey, sql.get(0), sql.get(1));
+        checkValidation("Links", "url", linksKey, sql.get(2), sql.get(3));
         sql.replaceAll(statement -> statement.replaceAll("\\s+", " "));
         for (String batch : sql.subList(0, 6)) {
             String upper = batch.toUpperCase(Locale.ROOT);
             assertFalse(batch, upper.contains("ALTER ") || upper.contains("CREATE "));
         }
-        String pageKey = "UK_gifmlyjmyfwsra7xn1crud03t";
-        String linksKey = "UK_fwi9l3n3vcxonf7c3x1ntdivx";
-        checkValidation("SPG_Page", "link", pageKey, sql.get(0), sql.get(1));
-        checkValidation("Links", "url", linksKey, sql.get(2), sql.get(3));
         checkKey("SPG_Page", "link", pageKey, sql.get(4), sql.get(6), sql.get(7));
         checkKey("Links", "url", linksKey, sql.get(5), sql.get(8), sql.get(9));
         assertTrue(sql.get(10).startsWith("INSERT INTO Settings "));
@@ -41,17 +41,23 @@ public class SQLServerMigrationTest {
     private void checkValidation(String table, String column, String key, String hash, String index) {
         String object = "OBJECT_ID(N'" + table + "')";
         String hashName = column + "_sha256";
+        for (String source : List.of("[" + column + "]", "CONVERT([varchar](max),[" + column + "])",
+                "CONVERT([nvarchar](max),[" + column + "])")) {
+            assertTrue(hash, hash.contains("N'(CONVERT([binary](32),hashbytes(''SHA2_256''," + source + ")))'"));
+        }
+        String filter = "N'([" + column + "] IS NOT NULL)'";
+        assertTrue(index, index.contains("i.filter_definition COLLATE Latin1_General_100_BIN2 = " + filter));
+        assertTrue(index, index.contains("DATALENGTH(i.filter_definition) = DATALENGTH(" + filter + ")"));
+        hash = hash.replaceAll("\\s+", " ");
+        index = index.replaceAll("\\s+", " ");
         assertTrue(hash, hash.startsWith("IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = " + object
             + " AND name = N'" + hashName + "') AND NOT EXISTS ( SELECT 1 FROM sys.computed_columns AS c "));
-        assertTrue(hash, hash.contains("c.definition, N'[', N''), N']', N''), N' ', N''), NCHAR(9), N''), "
-            + "NCHAR(10), N''), NCHAR(13), N'') COLLATE Latin1_General_100_CI_AS"));
+        assertTrue(hash, hash.contains("JOIN (VALUES (N'"));
+        assertTrue(hash, hash.contains(") AS expected(definition) "
+            + "ON c.definition COLLATE Latin1_General_100_BIN2 = expected.definition "
+            + "AND DATALENGTH(c.definition) = DATALENGTH(expected.definition)"));
         assertTrue(hash, hash.contains("WHERE c.object_id = " + object + " AND c.name = N'" + hashName
             + "' AND c.is_persisted = 1 AND c.user_type_id = TYPE_ID(N'binary') AND c.max_length = 32"));
-        for (String source : List.of(column, "CONVERT(varchar(max)," + column + ")",
-                "CONVERT(nvarchar(max)," + column + ")")) {
-            assertTrue(hash, hash.contains("CHARINDEX(N'HASHBYTES(''SHA2_256''," + source
-                + ")', normalized.expr) > 0"));
-        }
         assertTrue(hash, hash.contains("RAISERROR ('" + table + "." + hashName + " must be "));
 
         assertTrue(index, index.startsWith("IF EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = " + object
@@ -60,8 +66,6 @@ public class SQLServerMigrationTest {
             + "AND k.index_id = i.index_id WHERE i.object_id = " + object + " AND i.name = N'" + key + "'"));
         assertTrue(index, index.contains("AND i.is_unique = 1 AND i.is_disabled = 0 "
             + "AND i.is_hypothetical = 0 AND i.has_filter = 1"));
-        assertTrue(index, index.contains("i.filter_definition, N'[', N''), N']', N''), N' ', N''), "
-            + "N'(', N''), N')', N'') COLLATE Latin1_General_100_CI_AS = N'" + column + "ISNOTNULL'"));
         assertTrue(index, index.contains("AND k.key_ordinal = 1 AND COL_NAME(k.object_id, k.column_id) = N'"
             + hashName + "' AND NOT EXISTS ( SELECT 1 FROM sys.index_columns AS extra "
             + "WHERE extra.object_id = i.object_id AND extra.index_id = i.index_id "
@@ -70,6 +74,7 @@ public class SQLServerMigrationTest {
         for (String validation : List.of(hash, index)) {
             assertTrue(validation, validation.endsWith("Drop or rename it before restarting.', 16, 1)"));
             assertFalse(validation, validation.contains("@duplicates"));
+            assertFalse(validation, validation.contains("CHARINDEX") || validation.contains("REPLACE"));
         }
     }
 

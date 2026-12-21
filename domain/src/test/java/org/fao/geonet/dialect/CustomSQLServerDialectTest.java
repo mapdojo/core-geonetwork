@@ -58,6 +58,11 @@ public class CustomSQLServerDialectTest {
         custom = new Schema(new CustomSQLServerDialect());
         write("sqlserver-dialect-ddl.sql", custom.create);
         write("sqlserver-dialect-uk-update.sql", custom.update);
+        String linksAdd = custom.update.stream()
+            .filter(sql -> sql.startsWith("IF COL_LENGTH(N'Links', N'url_sha256')"))
+            .findFirst().orElseThrow();
+        write("sqlserver-hibernate-first-wrong-column.sql", List.of(
+            "ALTER TABLE Links ADD url_sha256 binary(32) NULL;", linksAdd));
     }
 
     private static void write(String name, List<String> statements) throws IOException {
@@ -99,7 +104,16 @@ public class CustomSQLServerDialectTest {
         commands.set(position, "IF COL_LENGTH(N'" + table + "', N'" + column + "_sha256') IS NULL"
             + " ALTER TABLE " + table + " ADD " + column + "_sha256 AS CAST(HASHBYTES('SHA2_256', "
             + column + ") AS binary(32)) PERSISTED;"
-            + " IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'" + table
+            + " IF COLUMNPROPERTY(OBJECT_ID(N'" + table + "'), N'" + column + "_sha256', 'IsComputed') = 1"
+            + " AND EXISTS (SELECT 1 FROM sys.computed_columns AS c JOIN (VALUES"
+            + " (N'(CONVERT([binary](32),hashbytes(''SHA2_256'',[" + column + "])))'),"
+            + " (N'(CONVERT([binary](32),hashbytes(''SHA2_256'',CONVERT([varchar](max),[" + column + "]))))'),"
+            + " (N'(CONVERT([binary](32),hashbytes(''SHA2_256'',CONVERT([nvarchar](max),[" + column + "]))))')"
+            + ") AS expected(definition) ON c.definition COLLATE Latin1_General_100_BIN2 = expected.definition"
+            + " AND DATALENGTH(c.definition) = DATALENGTH(expected.definition)"
+            + " WHERE c.object_id = OBJECT_ID(N'" + table + "') AND c.name = N'" + column + "_sha256'"
+            + " AND c.is_persisted = 1 AND c.user_type_id = TYPE_ID(N'binary') AND c.max_length = 32)"
+            + " AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'" + table
             + "') AND name = N'" + key + "') EXEC(N'CREATE UNIQUE INDEX " + key + " ON " + table
             + "(" + column + "_sha256) WHERE " + column + " IS NOT NULL')");
     }
@@ -108,6 +122,8 @@ public class CustomSQLServerDialectTest {
     @javax.persistence.Table(name = "Definitions", uniqueConstraints = {
         @UniqueConstraint(name = "UK_spaced", columnNames = "spaced"),
         @UniqueConstraint(name = "UK_collated", columnNames = "collated"),
+        @UniqueConstraint(name = "UK_bracketed", columnNames = "bracketed"),
+        @UniqueConstraint(name = "UK_bracketedUnicode", columnNames = "bracketedUnicode"),
         @UniqueConstraint(name = "UK_bounded", columnNames = "bounded"),
         @UniqueConstraint(name = "UK_bytes", columnNames = "bytes")
     })
@@ -118,6 +134,10 @@ public class CustomSQLServerDialectTest {
         private String spaced;
         @javax.persistence.Column(columnDefinition = "nvarchar(max) COLLATE Latin1_General_100_BIN2")
         private String collated;
+        @javax.persistence.Column(columnDefinition = "[varchar](max)")
+        private String bracketed;
+        @javax.persistence.Column(columnDefinition = "[nvarchar](max)")
+        private String bracketedUnicode;
         @javax.persistence.Column(columnDefinition = "varchar(4000)")
         private String bounded;
         @javax.persistence.Column(columnDefinition = "varbinary(max)")
@@ -134,8 +154,9 @@ public class CustomSQLServerDialectTest {
 
     private void assertDefinitionKeys(List<String> original, List<String> actual, boolean update) {
         List<String> expected = new ArrayList<>(original);
-        replaceKey(expected, update, "Definitions", "spaced", "UK_spaced");
-        replaceKey(expected, update, "Definitions", "collated", "UK_collated");
+        for (String name : List.of("spaced", "collated", "bracketed", "bracketedUnicode")) {
+            replaceKey(expected, update, "Definitions", name, "UK_" + name);
+        }
         for (String name : List.of("bounded", "bytes")) {
             assertTrue(expected.contains("alter table Definitions add constraint UK_" + name + " unique (" + name + ")"));
         }
@@ -235,7 +256,7 @@ public class CustomSQLServerDialectTest {
                         if (key.getColumnSpan() > 1) {
                             for (Column column : key.getColumns()) {
                                 String type = table.getColumn(column).getSqlType(dialect, metadata);
-                                assertFalse(key.toString(), type.matches("(?is)n?varchar\\s*\\(\\s*max\\s*\\).*"));
+                                assertFalse(key.toString(), type.matches("(?is)(?:n?varchar|\\[n?varchar\\])\\s*\\(\\s*max\\s*\\).*"));
                             }
                         }
                     });

@@ -49,8 +49,8 @@ public class CustomSQLServerDialect extends SQLServer2012Dialect {
     }
 
     private static final class HashUniqueDelegate extends DefaultUniqueDelegate {
-        private static final Pattern MAX_TEXT = Pattern.compile("n?varchar\\s*\\(\\s*max\\s*\\)",
-            Pattern.CASE_INSENSITIVE);
+        private static final Pattern MAX_TEXT = Pattern.compile(
+            "(?:n?varchar|\\[n?varchar\\])\\s*\\(\\s*max\\s*\\)", Pattern.CASE_INSENSITIVE);
 
         HashUniqueDelegate(Dialect dialect) {
             super(dialect);
@@ -79,14 +79,30 @@ public class CustomSQLServerDialect extends SQLServer2012Dialect {
             String hashName = column.getName() + "_sha256";
             String hash = new Identifier(hashName, column.isQuoted()).render(dialect);
             Identifier index = Identifier.toIdentifier(key.getName());
+            String object = "OBJECT_ID(" + literal(table) + ")";
+            String input = "[" + column.getName().replace("]", "]]") + "]";
             // Compile the index only after the new computed column is visible.
             String createIndex = "CREATE UNIQUE INDEX " + index.render(dialect) + " ON " + table
                 + "(" + hash + ") WHERE " + source + " IS NOT NULL";
             return "IF COL_LENGTH(" + literal(table) + ", " + literal(hashName) + ") IS NULL"
                 + " ALTER TABLE " + table + " ADD " + hash
                 + " AS CAST(HASHBYTES('SHA2_256', " + source + ") AS binary(32)) PERSISTED;"
-                + " IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(" + literal(table)
-                + ") AND name = " + literal(index.getText()) + ") EXEC(" + literal(createIndex) + ")";
+                // Leave mismatched objects for the v4413 migration to diagnose.
+                + " IF COLUMNPROPERTY(" + object + ", " + literal(hashName) + ", 'IsComputed') = 1"
+                + " AND EXISTS (SELECT 1 FROM sys.computed_columns AS c JOIN (VALUES"
+                + " (" + hashDefinition(input) + "),"
+                + " (" + hashDefinition("CONVERT([varchar](max)," + input + ")") + "),"
+                + " (" + hashDefinition("CONVERT([nvarchar](max)," + input + ")") + ")"
+                + ") AS expected(definition) ON c.definition COLLATE Latin1_General_100_BIN2 = expected.definition"
+                + " AND DATALENGTH(c.definition) = DATALENGTH(expected.definition)"
+                + " WHERE c.object_id = " + object + " AND c.name = " + literal(hashName)
+                + " AND c.is_persisted = 1 AND c.user_type_id = TYPE_ID(N'binary') AND c.max_length = 32)"
+                + " AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = " + object
+                + " AND name = " + literal(index.getText()) + ") EXEC(" + literal(createIndex) + ")";
+        }
+
+        private static String hashDefinition(String input) {
+            return literal("(CONVERT([binary](32),hashbytes('SHA2_256'," + input + ")))");
         }
 
         private static String literal(String value) {
