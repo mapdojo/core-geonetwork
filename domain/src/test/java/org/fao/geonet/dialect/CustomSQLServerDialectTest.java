@@ -204,19 +204,20 @@ public class CustomSQLServerDialectTest {
 
     @Test
     public void productionAdapterOverridesOnlySqlServer() {
-        for (Database database : List.of(Database.SQL_SERVER, Database.H2, Database.POSTGRESQL)) {
+        for (String value : List.of("SQL_SERVER", " SQL_SERVER ", "H2", "POSTGRESQL")) {
             DefaultListableBeanFactory factory = new DefaultListableBeanFactory();
             factory.setBeanExpressionResolver(new StandardBeanExpressionResolver());
-            factory.registerSingleton("jpaVendorAdapterDatabaseParam", database.name());
+            factory.registerSingleton("jpaVendorAdapterDatabaseParam", value);
             XmlBeanDefinitionReader reader = new XmlBeanDefinitionReader(factory);
             reader.setValidationMode(XmlBeanDefinitionReader.VALIDATION_NONE);
             reader.loadBeanDefinitions(new ClassPathResource("config-spring-geonetwork.xml"));
             HibernateJpaVendorAdapter adapter = factory.getBean("jpaVendorAdapter", HibernateJpaVendorAdapter.class);
+            Database database = Database.valueOf(value.trim());
             HibernateJpaVendorAdapter standard = new HibernateJpaVendorAdapter();
             standard.setDatabase(database);
             Object expected = database == Database.SQL_SERVER ? CustomSQLServerDialect.class.getName()
                 : standard.getJpaPropertyMap().get("hibernate.dialect");
-            assertEquals(database.name(), expected, adapter.getJpaPropertyMap().get("hibernate.dialect"));
+            assertEquals(value, expected, adapter.getJpaPropertyMap().get("hibernate.dialect"));
         }
     }
 

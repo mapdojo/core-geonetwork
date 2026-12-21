@@ -65,7 +65,7 @@
     <property name="showSql" value="false"/>
     <property name="database" ref="jpaVendorAdapterDatabaseParam"/>
     <!-- Gnos#567: use hash indexes for SQL Server max-length text keys. -->
-    <property name="databasePlatform" value="#{jpaVendorAdapterDatabaseParam == 'SQL_SERVER' ? 'org.fao.geonet.dialect.CustomSQLServerDialect' : null}"/>
+    <property name="databasePlatform" value="#{jpaVendorAdapterDatabaseParam?.trim() == 'SQL_SERVER' ? 'org.fao.geonet.dialect.CustomSQLServerDialect' : null}"/>
   </bean>
 
   <bean id="transactionManager"
