@@ -1283,10 +1283,23 @@
         <artifactId>hibernate-ehcache</artifactId>
         <version>${hibernate.version}</version>
       </dependency>
+      <!-- The Ehcache kit bundles the REST management agent with old Jetty and Jackson.
+           Maven Central lacks statistics 1.0.5 but has the link-compatible 1.1.0 (mapdojo/Gnos#569). -->
       <dependency>
-        <groupId>net.sf.ehcache</groupId>
-        <artifactId>ehcache</artifactId>
+        <groupId>net.sf.ehcache.internal</groupId>
+        <artifactId>ehcache-core</artifactId>
         <version>2.10.9.2</version>
+        <exclusions>
+          <exclusion>
+            <groupId>org.terracotta.internal</groupId>
+            <artifactId>statistics</artifactId>
+          </exclusion>
+        </exclusions>
+      </dependency>
+      <dependency>
+        <groupId>org.terracotta</groupId>
+        <artifactId>statistics</artifactId>
+        <version>1.1.0</version>
       </dependency>
       <dependency>
         <groupId>org.hibernate</groupId>
