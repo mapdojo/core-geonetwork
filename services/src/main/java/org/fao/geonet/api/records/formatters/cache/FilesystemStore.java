@@ -30,7 +30,6 @@ import org.fao.geonet.kernel.GeonetworkDataDirectory;
 import org.fao.geonet.lib.Lib;
 import org.fao.geonet.utils.IO;
 import org.fao.geonet.utils.Log;
-import org.h2.api.ErrorCode;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import javax.annotation.Nonnull;
@@ -104,28 +103,8 @@ public class FilesystemStore implements PersistentStore {
 
             };
             String init = ";INIT=" + Joiner.on("\\;").join(initSql) + ";DB_CLOSE_DELAY=-1";
-            Path dir = testing ? null : getBaseCacheDir();
-            String dbPath = dir == null ? "mem:" + UUID.randomUUID() : dir.resolve("info-store").toString();
-            String url = "jdbc:h2:" + dbPath + init;
-            try {
-                metadataDb = DriverManager.getConnection(url, "fsStore", "");
-            } catch (SQLException e) {
-                if (e.getErrorCode() != ErrorCode.FILE_VERSION_ERROR_1 || dir == null) {
-                    throw e;
-                }
-                Path moved = dir.resolveSibling(BASE_CACHE_DIR + ".incompatible-" + System.currentTimeMillis());
-                try {
-                    // Keep the old index and content together without traversing links or junctions.
-                    Files.move(dir, moved);
-                    Log.warning(Geonet.FORMATTER, "Moved incompatible formatter cache to " + moved
-                        + ". This directory can be deleted.");
-                    Files.createDirectory(dir);
-                } catch (IOException | RuntimeException ex) {
-                    e.addSuppressed(ex);
-                    throw e;
-                }
-                metadataDb = DriverManager.getConnection(url, "fsStore", "");
-            }
+            String dbPath = testing ? "mem:" + UUID.randomUUID() : getBaseCacheDir().resolve("info-store").toString();
+            metadataDb = DriverManager.getConnection("jdbc:h2:" + dbPath + init, "fsStore", "");
 
             try (
                 Statement statement = metadataDb.createStatement();
