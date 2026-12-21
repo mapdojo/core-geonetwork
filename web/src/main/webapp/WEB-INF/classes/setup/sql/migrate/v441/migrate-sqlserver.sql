@@ -1,6 +1,7 @@
 -- Gnos SQL Server translation of v441/migrate-default.sql for https://github.com/mapdojo/Gnos/issues/567
 DECLARE @widen nvarchar(max) = (
-    SELECT N'ALTER TABLE Groups ALTER COLUMN name ' + DATA_TYPE + N'(255) COLLATE ' + COLLATION_NAME + N' NOT NULL'
+    SELECT N'ALTER TABLE Groups ALTER COLUMN name ' + DATA_TYPE + N'(255) COLLATE ' + COLLATION_NAME
+         + CASE WHEN IS_NULLABLE = 'YES' THEN N' NULL' ELSE N' NOT NULL' END
     FROM INFORMATION_SCHEMA.COLUMNS
     WHERE TABLE_SCHEMA = OBJECT_SCHEMA_NAME(OBJECT_ID(N'Groups', N'U'))
       AND TABLE_NAME = 'Groups' AND COLUMN_NAME = 'name'

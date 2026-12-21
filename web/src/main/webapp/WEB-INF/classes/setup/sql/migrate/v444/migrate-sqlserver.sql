@@ -3,7 +3,7 @@ UPDATE Metadata
 SET data = REPLACE(CONVERT(nvarchar(max), data) COLLATE Latin1_General_BIN2,
     N'http://standards.iso.org/iso/19115/-3/srv/2.1', N'http://standards.iso.org/iso/19115/-3/srv/2.0')
 WHERE CONVERT(nvarchar(max), data) COLLATE Latin1_General_BIN2 LIKE N'%http://standards.iso.org/iso/19115/-3/srv/2.1%'
-  AND schemaId COLLATE Latin1_General_BIN2 = N'iso19115-3.2018';
+  AND CONVERT(varbinary(max), CONVERT(nvarchar(max), schemaId)) = CONVERT(varbinary(max), N'iso19115-3.2018');
 
 UPDATE Settings SET value='4.4.4' WHERE name='system/platform/version';
 UPDATE Settings SET value='0' WHERE name='system/platform/subVersion';

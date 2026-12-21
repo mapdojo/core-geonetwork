@@ -22,9 +22,18 @@ INSERT INTO Settings (name, value, datatype, position, internal) SELECT distinct
 UPDATE Settings SET position = '9164' WHERE name = 'metadata/vcs/enable' AND position = '9161';
 
 IF EXISTS (
-    SELECT name COLLATE Latin1_General_BIN2, reserved, displayorder, type, notificationLevel
+    SELECT CONVERT(varbinary(max), CONVERT(nvarchar(max), name)),
+           CONVERT(varbinary(max), CONVERT(nvarchar(max), reserved)),
+           displayorder,
+           CONVERT(varbinary(max), CONVERT(nvarchar(max), type)),
+           CONVERT(varbinary(max), CONVERT(nvarchar(max), notificationLevel))
     FROM StatusValues WHERE id = 101
-    EXCEPT SELECT 'scheduledPublicationTask', 'n', 101, 'task', 'statusUserOwner'
+    EXCEPT
+    SELECT CONVERT(varbinary(max), N'scheduledPublicationTask'),
+           CONVERT(varbinary(max), N'n'),
+           101,
+           CONVERT(varbinary(max), N'task'),
+           CONVERT(varbinary(max), N'statusUserOwner')
 )
     RAISERROR ('StatusValues id 101 conflicts with scheduledPublicationTask', 16, 1)
 ELSE
@@ -34,13 +43,24 @@ ELSE
 
 DECLARE @restart bigint = (SELECT COALESCE(MAX(CONVERT(bigint, id)), 0) + 1 FROM StatusValues)
 IF @restart < 102 SET @restart = 102
-DECLARE @next decimal(38,0) = (
-    SELECT CONVERT(decimal(38,0), current_value)
-         + CASE WHEN last_used_value IS NULL THEN 0 ELSE CONVERT(decimal(38,0), increment) END
-    FROM sys.sequences WHERE object_id = OBJECT_ID(N'status_value_id_seq', N'SO')
-)
 DECLARE @sql nvarchar(128) = N'ALTER SEQUENCE status_value_id_seq RESTART WITH ' + CONVERT(nvarchar(20), @restart)
-IF @next < @restart EXEC sys.sp_executesql @sql;
+IF EXISTS (
+    SELECT 1 FROM sys.sequences
+    WHERE object_id = OBJECT_ID(N'status_value_id_seq', N'SO')
+      AND CONVERT(bigint, current_value) < @restart
+)
+    EXEC sys.sp_executesql @sql;
+
+IF EXISTS (
+    SELECT 1 FROM StatusValuesDes
+    WHERE iddes = 101
+      AND langid IN ('ara', 'arm', 'aze', 'cat', 'chi', 'dan', 'dut', 'eng', 'fin', 'fre',
+                     'geo', 'ger', 'ita', 'nor', 'pol', 'por', 'rum', 'rus', 'slo', 'spa',
+                     'swe', 'tur', 'ukr', 'vie', 'wel')
+      AND (label IS NULL OR CONVERT(varbinary(max), CONVERT(nvarchar(max), label)) <>
+           CONVERT(varbinary(max), CASE WHEN langid = 'fre' THEN N'Publication programmée' ELSE N'Scheduled publication' END))
+)
+    RAISERROR ('StatusValuesDes id 101 conflicts with scheduledPublicationTask labels', 16, 1);
 
 INSERT INTO StatusValuesDes (iddes, langid, label) SELECT 101, 'ara', N'Scheduled publication'
 WHERE NOT EXISTS (SELECT 1 FROM StatusValuesDes WHERE iddes = 101 AND langid = 'ara');
