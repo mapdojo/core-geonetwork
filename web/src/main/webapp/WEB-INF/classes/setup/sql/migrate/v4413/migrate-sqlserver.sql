@@ -1,5 +1,75 @@
 -- Gnos SQL Server translation of v4413/migrate-default.sql for https://github.com/mapdojo/Gnos/issues/567
--- Gnos#567: check both keys before changing anything. Skip scans for indexes already built by Hibernate.
+-- Gnos#567: validate Hibernate's objects on both tables before any duplicate scan or DDL.
+-- Each error ends a DbLib statement. Only validated names can short-circuit the later guards.
+-- Match the hash input directly or through the legacy text/ntext conversion, independent of the outer cast.
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'SPG_Page') AND name = N'link_sha256')
+AND NOT EXISTS (
+    SELECT 1 FROM sys.computed_columns AS c
+    CROSS APPLY (VALUES (
+        REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(c.definition,
+            N'[', N''), N']', N''), N' ', N''), NCHAR(9), N''), NCHAR(10), N''), NCHAR(13), N'')
+            COLLATE Latin1_General_100_CI_AS
+    )) AS normalized(expr)
+    WHERE c.object_id = OBJECT_ID(N'SPG_Page') AND c.name = N'link_sha256'
+      AND c.is_persisted = 1 AND c.user_type_id = TYPE_ID(N'binary') AND c.max_length = 32
+      AND (CHARINDEX(N'HASHBYTES(''SHA2_256'',link)', normalized.expr) > 0
+        OR CHARINDEX(N'HASHBYTES(''SHA2_256'',CONVERT(varchar(max),link))', normalized.expr) > 0
+        OR CHARINDEX(N'HASHBYTES(''SHA2_256'',CONVERT(nvarchar(max),link))', normalized.expr) > 0)
+)
+    RAISERROR ('SPG_Page.link_sha256 must be a persisted binary(32) computed SHA2_256 hash of link. Drop or rename it before restarting.', 16, 1);
+
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'SPG_Page') AND name = N'UK_gifmlyjmyfwsra7xn1crud03t')
+AND NOT EXISTS (
+    SELECT 1 FROM sys.indexes AS i
+    JOIN sys.index_columns AS k ON k.object_id = i.object_id AND k.index_id = i.index_id
+    WHERE i.object_id = OBJECT_ID(N'SPG_Page') AND i.name = N'UK_gifmlyjmyfwsra7xn1crud03t'
+      AND i.is_unique = 1 AND i.is_disabled = 0 AND i.is_hypothetical = 0 AND i.has_filter = 1
+      AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(i.filter_definition,
+          N'[', N''), N']', N''), N' ', N''), N'(', N''), N')', N'')
+          COLLATE Latin1_General_100_CI_AS = N'linkISNOTNULL'
+      AND k.key_ordinal = 1 AND COL_NAME(k.object_id, k.column_id) = N'link_sha256'
+      AND NOT EXISTS (
+          SELECT 1 FROM sys.index_columns AS extra
+          WHERE extra.object_id = i.object_id AND extra.index_id = i.index_id
+            AND (extra.key_ordinal > 1 OR extra.is_included_column = 1)
+      )
+)
+    RAISERROR ('SPG_Page.UK_gifmlyjmyfwsra7xn1crud03t must be an enabled unique index on link_sha256 alone with no includes and WHERE link IS NOT NULL. Drop or rename it before restarting.', 16, 1);
+
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'Links') AND name = N'url_sha256')
+AND NOT EXISTS (
+    SELECT 1 FROM sys.computed_columns AS c
+    CROSS APPLY (VALUES (
+        REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(c.definition,
+            N'[', N''), N']', N''), N' ', N''), NCHAR(9), N''), NCHAR(10), N''), NCHAR(13), N'')
+            COLLATE Latin1_General_100_CI_AS
+    )) AS normalized(expr)
+    WHERE c.object_id = OBJECT_ID(N'Links') AND c.name = N'url_sha256'
+      AND c.is_persisted = 1 AND c.user_type_id = TYPE_ID(N'binary') AND c.max_length = 32
+      AND (CHARINDEX(N'HASHBYTES(''SHA2_256'',url)', normalized.expr) > 0
+        OR CHARINDEX(N'HASHBYTES(''SHA2_256'',CONVERT(varchar(max),url))', normalized.expr) > 0
+        OR CHARINDEX(N'HASHBYTES(''SHA2_256'',CONVERT(nvarchar(max),url))', normalized.expr) > 0)
+)
+    RAISERROR ('Links.url_sha256 must be a persisted binary(32) computed SHA2_256 hash of url. Drop or rename it before restarting.', 16, 1);
+
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'Links') AND name = N'UK_fwi9l3n3vcxonf7c3x1ntdivx')
+AND NOT EXISTS (
+    SELECT 1 FROM sys.indexes AS i
+    JOIN sys.index_columns AS k ON k.object_id = i.object_id AND k.index_id = i.index_id
+    WHERE i.object_id = OBJECT_ID(N'Links') AND i.name = N'UK_fwi9l3n3vcxonf7c3x1ntdivx'
+      AND i.is_unique = 1 AND i.is_disabled = 0 AND i.is_hypothetical = 0 AND i.has_filter = 1
+      AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(i.filter_definition,
+          N'[', N''), N']', N''), N' ', N''), N'(', N''), N')', N'')
+          COLLATE Latin1_General_100_CI_AS = N'urlISNOTNULL'
+      AND k.key_ordinal = 1 AND COL_NAME(k.object_id, k.column_id) = N'url_sha256'
+      AND NOT EXISTS (
+          SELECT 1 FROM sys.index_columns AS extra
+          WHERE extra.object_id = i.object_id AND extra.index_id = i.index_id
+            AND (extra.key_ordinal > 1 OR extra.is_included_column = 1)
+      )
+)
+    RAISERROR ('Links.UK_fwi9l3n3vcxonf7c3x1ntdivx must be an enabled unique index on url_sha256 alone with no includes and WHERE url IS NOT NULL. Drop or rename it before restarting.', 16, 1);
+
 -- Group by hash, length and full bytes so collisions and collation rules cannot merge distinct values.
 -- Lowercase CASE terminators keep DbLib inside the surrounding block.
 -- Legacy text/ntext must first be converted to hash the same bytes as fresh varchar(max)/nvarchar(max).

@@ -33,6 +33,9 @@ import org.springframework.orm.jpa.persistenceunit.DefaultPersistenceUnitManager
 import org.springframework.orm.jpa.vendor.Database;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 
+import javax.persistence.Entity;
+import javax.persistence.Id;
+import javax.persistence.UniqueConstraint;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -99,6 +102,44 @@ public class CustomSQLServerDialectTest {
             + " IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'" + table
             + "') AND name = N'" + key + "') EXEC(N'CREATE UNIQUE INDEX " + key + " ON " + table
             + "(" + column + "_sha256) WHERE " + column + " IS NOT NULL')");
+    }
+
+    @Entity
+    @javax.persistence.Table(name = "Definitions", uniqueConstraints = {
+        @UniqueConstraint(name = "UK_spaced", columnNames = "spaced"),
+        @UniqueConstraint(name = "UK_collated", columnNames = "collated"),
+        @UniqueConstraint(name = "UK_bounded", columnNames = "bounded"),
+        @UniqueConstraint(name = "UK_bytes", columnNames = "bytes")
+    })
+    public static class Definitions {
+        @Id
+        private long id;
+        @javax.persistence.Column(columnDefinition = "varchar (max)")
+        private String spaced;
+        @javax.persistence.Column(columnDefinition = "nvarchar(max) COLLATE Latin1_General_100_BIN2")
+        private String collated;
+        @javax.persistence.Column(columnDefinition = "varchar(4000)")
+        private String bounded;
+        @javax.persistence.Column(columnDefinition = "varbinary(max)")
+        private byte[] bytes;
+    }
+
+    @Test
+    public void onlyMaxTextDefinitionsUseHashes() {
+        Schema standard = new Schema(new SQLServer2012Dialect(), Definitions.class);
+        Schema replacement = new Schema(new CustomSQLServerDialect(), Definitions.class);
+        assertDefinitionKeys(standard.create, replacement.create, false);
+        assertDefinitionKeys(standard.update, replacement.update, true);
+    }
+
+    private void assertDefinitionKeys(List<String> original, List<String> actual, boolean update) {
+        List<String> expected = new ArrayList<>(original);
+        replaceKey(expected, update, "Definitions", "spaced", "UK_spaced");
+        replaceKey(expected, update, "Definitions", "collated", "UK_collated");
+        for (String name : List.of("bounded", "bytes")) {
+            assertTrue(expected.contains("alter table Definitions add constraint UK_" + name + " unique (" + name + ")"));
+        }
+        assertEquals(expected, actual);
     }
 
     @Test
@@ -169,14 +210,21 @@ public class CustomSQLServerDialectTest {
         final List<String> create;
         final List<String> update;
 
-        Schema(Dialect dialect) {
+        Schema(Dialect dialect, Class<?>... entities) {
             try (StandardServiceRegistry registry = registry(dialect)) {
-                DefaultPersistenceUnitManager units = new DefaultPersistenceUnitManager();
-                units.setPersistenceXmlLocations();
-                units.setPackagesToScan(DOMAIN);
-                units.preparePersistenceUnitInfos();
-                MetadataSources sources = new MetadataSources(registry).addPackage(DOMAIN);
-                units.obtainDefaultPersistenceUnitInfo().getManagedClassNames().forEach(sources::addAnnotatedClassName);
+                MetadataSources sources = new MetadataSources(registry);
+                if (entities.length == 0) {
+                    DefaultPersistenceUnitManager units = new DefaultPersistenceUnitManager();
+                    units.setPersistenceXmlLocations();
+                    units.setPackagesToScan(DOMAIN);
+                    units.preparePersistenceUnitInfos();
+                    sources.addPackage(DOMAIN);
+                    units.obtainDefaultPersistenceUnitInfo().getManagedClassNames().forEach(sources::addAnnotatedClassName);
+                } else {
+                    for (Class<?> entity : entities) {
+                        sources.addAnnotatedClass(entity);
+                    }
+                }
                 Metadata metadata = sources.buildMetadata();
                 create = new SchemaCreatorImpl(registry).generateCreationCommands(metadata, false);
                 UpdateCollector collector = new UpdateCollector(registry);
@@ -187,7 +235,7 @@ public class CustomSQLServerDialectTest {
                         if (key.getColumnSpan() > 1) {
                             for (Column column : key.getColumns()) {
                                 String type = table.getColumn(column).getSqlType(dialect, metadata);
-                                assertFalse(key.toString(), type.matches("(?i)n?varchar\\(\\s*max\\s*\\)"));
+                                assertFalse(key.toString(), type.matches("(?is)n?varchar\\s*\\(\\s*max\\s*\\).*"));
                             }
                         }
                     });

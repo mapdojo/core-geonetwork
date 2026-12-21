@@ -49,7 +49,7 @@ public class CustomSQLServerDialect extends SQLServer2012Dialect {
     }
 
     private static final class HashUniqueDelegate extends DefaultUniqueDelegate {
-        private static final Pattern MAX_TEXT = Pattern.compile("n?varchar\\(\\s*max\\s*\\)",
+        private static final Pattern MAX_TEXT = Pattern.compile("n?varchar\\s*\\(\\s*max\\s*\\)",
             Pattern.CASE_INSENSITIVE);
 
         HashUniqueDelegate(Dialect dialect) {
@@ -63,7 +63,7 @@ public class CustomSQLServerDialect extends SQLServer2012Dialect {
             // A table-level @UniqueConstraint can refer to a column by name alone.
             Column column = key.getColumn(0);
             Column mapped = key.getTable().getColumn(column);
-            return MAX_TEXT.matcher((mapped == null ? column : mapped).getSqlType(dialect, metadata)).matches();
+            return MAX_TEXT.matcher((mapped == null ? column : mapped).getSqlType(dialect, metadata)).lookingAt();
         }
 
         @Override
