@@ -46,6 +46,7 @@ import javax.persistence.Table;
 
 import org.fao.geonet.domain.GeonetEntity;
 import org.fao.geonet.domain.Group;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.Type;
 
 /**
@@ -158,7 +159,8 @@ public class Page extends GeonetEntity implements Serializable {
         return icon;
     }
 
-    @Column(nullable = false, columnDefinition = "boolean default true")
+    @Column(nullable = false)
+    @ColumnDefault("'1'")
     public boolean isShowOnNonApproved() {
         return showOnNonApproved;
     }
@@ -167,7 +169,8 @@ public class Page extends GeonetEntity implements Serializable {
         this.showOnNonApproved = showOnNonApproved;
     }
 
-    @Column(nullable = false, columnDefinition = "boolean default true")
+    @Column(nullable = false)
+    @ColumnDefault("'1'")
     public boolean isShowOnApproved() {
         return showOnApproved;
     }
@@ -176,7 +179,8 @@ public class Page extends GeonetEntity implements Serializable {
         this.showOnApproved = showOnApproved;
     }
 
-    @Column(nullable = false, columnDefinition = "boolean default true")
+    @Column(nullable = false)
+    @ColumnDefault("'1'")
     public boolean isShowWhenWorkflowDisabled() {
         return showWhenWorkflowDisabled;
     }
