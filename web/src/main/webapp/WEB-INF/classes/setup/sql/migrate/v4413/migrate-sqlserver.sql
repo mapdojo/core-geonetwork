@@ -1,4 +1,154 @@
 -- Gnos SQL Server translation of v4413/migrate-default.sql for https://github.com/mapdojo/Gnos/issues/567
+-- Gnos#567: validate Hibernate's objects on both tables before any duplicate scan or DDL.
+-- Each error ends a DbLib statement. Only validated names can short-circuit the later guards.
+-- Match SQL Server's full stored definitions for max, text and ntext. Check lengths to reject padded matches.
+-- Expect WHERE link IS NOT NULL as ([link] IS NOT NULL) in filter_definition, likewise ([url] IS NOT NULL).
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'SPG_Page') AND name = N'link_sha256')
+AND NOT EXISTS (
+    SELECT 1 FROM sys.computed_columns AS c
+    JOIN (VALUES
+        (N'(CONVERT([binary](32),hashbytes(''SHA2_256'',[link])))'),
+        (N'(CONVERT([binary](32),hashbytes(''SHA2_256'',CONVERT([varchar](max),[link]))))'),
+        (N'(CONVERT([binary](32),hashbytes(''SHA2_256'',CONVERT([nvarchar](max),[link]))))')
+    ) AS expected(definition)
+      ON c.definition COLLATE Latin1_General_100_BIN2 = expected.definition
+     AND DATALENGTH(c.definition) = DATALENGTH(expected.definition)
+    WHERE c.object_id = OBJECT_ID(N'SPG_Page') AND c.name = N'link_sha256'
+      AND c.is_persisted = 1 AND c.user_type_id = TYPE_ID(N'binary') AND c.max_length = 32
+)
+    RAISERROR ('SPG_Page.link_sha256 must be a persisted binary(32) computed SHA2_256 hash of link. Drop or rename it before restarting.', 16, 1);
+
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'SPG_Page') AND name = N'UK_gifmlyjmyfwsra7xn1crud03t')
+AND NOT EXISTS (
+    SELECT 1 FROM sys.indexes AS i
+    JOIN sys.index_columns AS k ON k.object_id = i.object_id AND k.index_id = i.index_id
+    WHERE i.object_id = OBJECT_ID(N'SPG_Page') AND i.name = N'UK_gifmlyjmyfwsra7xn1crud03t'
+      AND i.is_unique = 1 AND i.is_disabled = 0 AND i.is_hypothetical = 0 AND i.has_filter = 1
+      AND i.filter_definition COLLATE Latin1_General_100_BIN2 = N'([link] IS NOT NULL)'
+      AND DATALENGTH(i.filter_definition) = DATALENGTH(N'([link] IS NOT NULL)')
+      AND k.key_ordinal = 1 AND COL_NAME(k.object_id, k.column_id) = N'link_sha256'
+      AND NOT EXISTS (
+          SELECT 1 FROM sys.index_columns AS extra
+          WHERE extra.object_id = i.object_id AND extra.index_id = i.index_id
+            AND (extra.key_ordinal > 1 OR extra.is_included_column = 1)
+      )
+)
+    RAISERROR ('SPG_Page.UK_gifmlyjmyfwsra7xn1crud03t must be an enabled unique index on link_sha256 alone with no includes and WHERE link IS NOT NULL. Drop or rename it before restarting.', 16, 1);
+
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'Links') AND name = N'url_sha256')
+AND NOT EXISTS (
+    SELECT 1 FROM sys.computed_columns AS c
+    JOIN (VALUES
+        (N'(CONVERT([binary](32),hashbytes(''SHA2_256'',[url])))'),
+        (N'(CONVERT([binary](32),hashbytes(''SHA2_256'',CONVERT([varchar](max),[url]))))'),
+        (N'(CONVERT([binary](32),hashbytes(''SHA2_256'',CONVERT([nvarchar](max),[url]))))')
+    ) AS expected(definition)
+      ON c.definition COLLATE Latin1_General_100_BIN2 = expected.definition
+     AND DATALENGTH(c.definition) = DATALENGTH(expected.definition)
+    WHERE c.object_id = OBJECT_ID(N'Links') AND c.name = N'url_sha256'
+      AND c.is_persisted = 1 AND c.user_type_id = TYPE_ID(N'binary') AND c.max_length = 32
+)
+    RAISERROR ('Links.url_sha256 must be a persisted binary(32) computed SHA2_256 hash of url. Drop or rename it before restarting.', 16, 1);
+
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'Links') AND name = N'UK_fwi9l3n3vcxonf7c3x1ntdivx')
+AND NOT EXISTS (
+    SELECT 1 FROM sys.indexes AS i
+    JOIN sys.index_columns AS k ON k.object_id = i.object_id AND k.index_id = i.index_id
+    WHERE i.object_id = OBJECT_ID(N'Links') AND i.name = N'UK_fwi9l3n3vcxonf7c3x1ntdivx'
+      AND i.is_unique = 1 AND i.is_disabled = 0 AND i.is_hypothetical = 0 AND i.has_filter = 1
+      AND i.filter_definition COLLATE Latin1_General_100_BIN2 = N'([url] IS NOT NULL)'
+      AND DATALENGTH(i.filter_definition) = DATALENGTH(N'([url] IS NOT NULL)')
+      AND k.key_ordinal = 1 AND COL_NAME(k.object_id, k.column_id) = N'url_sha256'
+      AND NOT EXISTS (
+          SELECT 1 FROM sys.index_columns AS extra
+          WHERE extra.object_id = i.object_id AND extra.index_id = i.index_id
+            AND (extra.key_ordinal > 1 OR extra.is_included_column = 1)
+      )
+)
+    RAISERROR ('Links.UK_fwi9l3n3vcxonf7c3x1ntdivx must be an enabled unique index on url_sha256 alone with no includes and WHERE url IS NOT NULL. Drop or rename it before restarting.', 16, 1);
+
+-- Group by hash, length and full bytes so collisions and collation rules cannot merge distinct values.
+-- Lowercase CASE terminators keep DbLib inside the surrounding block.
+-- Legacy text/ntext must first be converted to hash the same bytes as fresh varchar(max)/nvarchar(max).
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'SPG_Page') AND name = N'UK_gifmlyjmyfwsra7xn1crud03t')
+BEGIN
+    DECLARE @source nvarchar(128) = (
+        SELECT CASE ty.name
+            WHEN N'text' THEN N'CONVERT(varchar(max), link)'
+            WHEN N'ntext' THEN N'CONVERT(nvarchar(max), link)'
+            ELSE N'link' end
+        FROM sys.columns AS col JOIN sys.types AS ty ON ty.user_type_id = col.user_type_id
+        WHERE col.object_id = OBJECT_ID(N'SPG_Page') AND col.name = N'link'
+    )
+    DECLARE @sql nvarchar(max) = N'
+        SELECT @duplicates = COUNT_BIG(*) FROM (
+            SELECT 1 AS duplicateValue
+            FROM (SELECT ' + @source + N' AS val FROM SPG_Page WHERE link IS NOT NULL) AS src
+            GROUP BY HASHBYTES(''SHA2_256'', val), DATALENGTH(val), CONVERT(varbinary(max), val)
+            HAVING COUNT_BIG(*) > 1
+        ) AS duplicates'
+    DECLARE @count bigint
+    EXEC sys.sp_executesql @sql, N'@duplicates bigint OUTPUT', @duplicates = @count OUTPUT
+    DECLARE @messageCount varchar(20) = CONVERT(varchar(20), @count)
+    IF @count > 0
+        RAISERROR ('SPG_Page.link has %s duplicate values. Resolve them before restarting.', 16, 1, @messageCount)
+END;
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'Links') AND name = N'UK_fwi9l3n3vcxonf7c3x1ntdivx')
+BEGIN
+    DECLARE @source nvarchar(128) = (
+        SELECT CASE ty.name
+            WHEN N'text' THEN N'CONVERT(varchar(max), url)'
+            WHEN N'ntext' THEN N'CONVERT(nvarchar(max), url)'
+            ELSE N'url' end
+        FROM sys.columns AS col JOIN sys.types AS ty ON ty.user_type_id = col.user_type_id
+        WHERE col.object_id = OBJECT_ID(N'Links') AND col.name = N'url'
+    )
+    DECLARE @sql nvarchar(max) = N'
+        SELECT @duplicates = COUNT_BIG(*) FROM (
+            SELECT 1 AS duplicateValue
+            FROM (SELECT ' + @source + N' AS val FROM Links WHERE url IS NOT NULL) AS src
+            GROUP BY HASHBYTES(''SHA2_256'', val), DATALENGTH(val), CONVERT(varbinary(max), val)
+            HAVING COUNT_BIG(*) > 1
+        ) AS duplicates'
+    DECLARE @count bigint
+    EXEC sys.sp_executesql @sql, N'@duplicates bigint OUTPUT', @duplicates = @count OUTPUT
+    DECLARE @messageCount varchar(20) = CONVERT(varchar(20), @count)
+    IF @count > 0
+        RAISERROR ('Links.url has %s duplicate values. Resolve them before restarting.', 16, 1, @messageCount)
+END;
+
+-- DbLib submits the index in a separate batch after the computed column exists.
+IF COL_LENGTH(N'SPG_Page', N'link_sha256') IS NULL
+BEGIN
+    DECLARE @source nvarchar(128) = (
+        SELECT CASE ty.name
+            WHEN N'text' THEN N'CONVERT(varchar(max), link)'
+            WHEN N'ntext' THEN N'CONVERT(nvarchar(max), link)'
+            ELSE N'link' end
+        FROM sys.columns AS col JOIN sys.types AS ty ON ty.user_type_id = col.user_type_id
+        WHERE col.object_id = OBJECT_ID(N'SPG_Page') AND col.name = N'link'
+    )
+    EXEC(N'ALTER TABLE SPG_Page ADD link_sha256 AS CAST(HASHBYTES(''SHA2_256'', ' + @source + N') AS binary(32)) PERSISTED')
+END;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'SPG_Page') AND name = N'UK_gifmlyjmyfwsra7xn1crud03t')
+    EXEC(N'CREATE UNIQUE INDEX UK_gifmlyjmyfwsra7xn1crud03t ON SPG_Page(link_sha256) WHERE link IS NOT NULL');
+
+IF COL_LENGTH(N'Links', N'url_sha256') IS NULL
+BEGIN
+    DECLARE @source nvarchar(128) = (
+        SELECT CASE ty.name
+            WHEN N'text' THEN N'CONVERT(varchar(max), url)'
+            WHEN N'ntext' THEN N'CONVERT(nvarchar(max), url)'
+            ELSE N'url' end
+        FROM sys.columns AS col JOIN sys.types AS ty ON ty.user_type_id = col.user_type_id
+        WHERE col.object_id = OBJECT_ID(N'Links') AND col.name = N'url'
+    )
+    EXEC(N'ALTER TABLE Links ADD url_sha256 AS CAST(HASHBYTES(''SHA2_256'', ' + @source + N') AS binary(32)) PERSISTED')
+END;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'Links') AND name = N'UK_fwi9l3n3vcxonf7c3x1ntdivx')
+    EXEC(N'CREATE UNIQUE INDEX UK_fwi9l3n3vcxonf7c3x1ntdivx ON Links(url_sha256) WHERE url IS NOT NULL');
+
 INSERT INTO Settings (name, value, datatype, position, internal) SELECT distinct 'system/metadataprivs/publication/managepublicationdate', 'false', 2, 9182, 'n' from settings WHERE NOT EXISTS (SELECT name FROM Settings WHERE name = 'system/metadataprivs/publication/managepublicationdate');
 UPDATE Settings SET position=9183 WHERE name='system/metadataprivs/publication/notificationLevel';
 UPDATE Settings SET position=9184 WHERE name='system/metadataprivs/publication/notificationGroups';
