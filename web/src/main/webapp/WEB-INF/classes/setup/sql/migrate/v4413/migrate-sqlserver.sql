@@ -51,16 +51,21 @@ IF EXISTS (
 )
     EXEC sys.sp_executesql @sql;
 
+-- The insert guards use the column collation, but Localized requires exact map keys.
 IF EXISTS (
-    SELECT 1 FROM StatusValuesDes
-    WHERE iddes = 101
-      AND langid IN ('ara', 'arm', 'aze', 'cat', 'chi', 'dan', 'dut', 'eng', 'fin', 'fre',
-                     'geo', 'ger', 'ita', 'nor', 'pol', 'por', 'rum', 'rus', 'slo', 'spa',
-                     'swe', 'tur', 'ukr', 'vie', 'wel')
-      AND (label IS NULL OR CONVERT(varbinary(max), CONVERT(nvarchar(max), label)) <>
-           CONVERT(varbinary(max), CASE WHEN langid = 'fre' THEN N'Publication programmée' ELSE N'Scheduled publication' END))
+    SELECT 1 FROM StatusValuesDes AS des
+    JOIN (VALUES ('ara'), ('arm'), ('aze'), ('cat'), ('chi'), ('dan'), ('dut'), ('eng'), ('fin'), ('fre'),
+                 ('geo'), ('ger'), ('ita'), ('nor'), ('pol'), ('por'), ('rum'), ('rus'), ('slo'), ('spa'),
+                 ('swe'), ('tur'), ('ukr'), ('vie'), ('wel')) AS expected(langid)
+      ON des.langid = expected.langid
+    WHERE des.iddes = 101
+      AND (CONVERT(varbinary(max), CONVERT(nvarchar(max), des.langid)) <>
+           CONVERT(varbinary(max), CONVERT(nvarchar(max), expected.langid))
+           OR des.label IS NULL
+           OR CONVERT(varbinary(max), CONVERT(nvarchar(max), des.label)) <>
+              CONVERT(varbinary(max), CASE WHEN expected.langid = 'fre' THEN N'Publication programmée' ELSE N'Scheduled publication' END))
 )
-    RAISERROR ('StatusValuesDes id 101 conflicts with scheduledPublicationTask labels', 16, 1);
+    RAISERROR ('StatusValuesDes id 101 conflicts with scheduledPublicationTask language keys or labels', 16, 1);
 
 INSERT INTO StatusValuesDes (iddes, langid, label) SELECT 101, 'ara', N'Scheduled publication'
 WHERE NOT EXISTS (SELECT 1 FROM StatusValuesDes WHERE iddes = 101 AND langid = 'ara');
