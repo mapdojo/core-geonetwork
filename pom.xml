@@ -572,7 +572,13 @@
       <dependency>
         <groupId>org.apache.xmlgraphics</groupId>
         <artifactId>batik-transcoder</artifactId>
-        <version>1.10</version>
+        <version>1.19</version>
+      </dependency>
+      <!-- fop-core 2.11 declares batik-transcoder 1.10; keep it in line with the other Batik 1.19 modules. -->
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-svggen</artifactId>
+        <version>1.19</version>
       </dependency>
       <!-- logging -->
       <dependency>
@@ -878,7 +884,7 @@
       <dependency>
         <groupId>com.google.guava</groupId>
         <artifactId>guava</artifactId>
-        <version>33.2.1-jre</version>
+        <version>33.7.2-jre</version>
       </dependency>
       <dependency>
         <groupId>com.yammer.metrics</groupId>
@@ -1049,6 +1055,16 @@
         <groupId>org.springframework.security</groupId>
         <artifactId>spring-security-cas</artifactId>
         <version>${spring.security.version}</version>
+        <exclusions>
+          <exclusion>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk15on</artifactId>
+          </exclusion>
+          <exclusion>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcpkix-jdk15on</artifactId>
+          </exclusion>
+        </exclusions>
       </dependency>
       <dependency>
         <groupId>org.springframework.security</groupId>
@@ -1084,6 +1100,16 @@
         <groupId>org.keycloak</groupId>
         <artifactId>keycloak-spring-security-adapter</artifactId>
         <version>${keycloak.version}</version>
+        <exclusions>
+          <exclusion>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk15on</artifactId>
+          </exclusion>
+          <exclusion>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcpkix-jdk15on</artifactId>
+          </exclusion>
+        </exclusions>
       </dependency>
       <dependency>
         <groupId>org.springframework</groupId>
@@ -1142,10 +1168,26 @@
         <artifactId>hibernate-ehcache</artifactId>
         <version>${hibernate.version}</version>
       </dependency>
+      <!-- The net.sf.ehcache:ehcache kit jar bundles a REST management agent with
+           Jetty 9.4.39 and Jackson 2.11.1, which GeoNetwork never enables. ehcache-core
+           has the same net.sf.ehcache classes without it (mapdojo/Gnos#569, #677). -->
       <dependency>
-        <groupId>net.sf.ehcache</groupId>
-        <artifactId>ehcache</artifactId>
+        <groupId>net.sf.ehcache.internal</groupId>
+        <artifactId>ehcache-core</artifactId>
         <version>2.10.9.2</version>
+        <exclusions>
+          <!-- statistics 1.0.5 isn't on Maven Central; org.terracotta 1.1.0 below
+               resolves every class and member reference ehcache-core makes. -->
+          <exclusion>
+            <groupId>org.terracotta.internal</groupId>
+            <artifactId>statistics</artifactId>
+          </exclusion>
+        </exclusions>
+      </dependency>
+      <dependency>
+        <groupId>org.terracotta</groupId>
+        <artifactId>statistics</artifactId>
+        <version>1.1.0</version>
       </dependency>
       <dependency>
         <groupId>org.hibernate</groupId>
@@ -1194,6 +1236,91 @@
         <artifactId>flying-saucer-pdf-openpdf</artifactId>
         <version>${flying-saucer}</version>
       </dependency>
+      <!-- Fixed releases of libraries the WAR bundles, so clients' scanners
+           don't report advisories that have a fix in the same line
+           (mapdojo/Gnos#677, after #557 on the 4.2.18 lane). -->
+      <dependency>
+        <groupId>org.eclipse.jetty</groupId>
+        <artifactId>jetty-io</artifactId>
+        <version>${jetty.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.eclipse.jetty</groupId>
+        <artifactId>jetty-util</artifactId>
+        <version>${jetty.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.bouncycastle</groupId>
+        <artifactId>bcprov-jdk18on</artifactId>
+        <version>${bouncycastle.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.bouncycastle</groupId>
+        <artifactId>bcpkix-jdk18on</artifactId>
+        <version>${bouncycastle.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.bouncycastle</groupId>
+        <artifactId>bcutil-jdk18on</artifactId>
+        <version>${bouncycastle.version}</version>
+      </dependency>
+      <!-- c3p0 0.14.0 is the first release built on mchange-commons-java 0.6.0. -->
+      <dependency>
+        <groupId>com.mchange</groupId>
+        <artifactId>c3p0</artifactId>
+        <version>0.14.0</version>
+      </dependency>
+      <dependency>
+        <groupId>com.mchange</groupId>
+        <artifactId>mchange-commons-java</artifactId>
+        <version>0.6.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.thrift</groupId>
+        <artifactId>libthrift</artifactId>
+        <version>0.24.0</version>
+      </dependency>
+      <dependency>
+        <groupId>com.google.protobuf</groupId>
+        <artifactId>protobuf-java</artifactId>
+        <version>3.25.5</version>
+      </dependency>
+      <dependency>
+        <groupId>com.nimbusds</groupId>
+        <artifactId>nimbus-jose-jwt</artifactId>
+        <version>9.37.2</version>
+      </dependency>
+      <!-- httpclient5 5.6.2 is the first release built on httpcore5 5.4.3. -->
+      <dependency>
+        <groupId>org.apache.httpcomponents.client5</groupId>
+        <artifactId>httpclient5</artifactId>
+        <version>5.6.2</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.httpcomponents.core5</groupId>
+        <artifactId>httpcore5</artifactId>
+        <version>5.4.3</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.httpcomponents.core5</groupId>
+        <artifactId>httpcore5-h2</artifactId>
+        <version>5.4.3</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.sshd</groupId>
+        <artifactId>sshd-core</artifactId>
+        <version>2.12.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.sshd</groupId>
+        <artifactId>sshd-common</artifactId>
+        <version>2.12.0</version>
+      </dependency>
+      <dependency>
+        <groupId>io.airlift</groupId>
+        <artifactId>aircompressor</artifactId>
+        <version>2.0.3</version>
+      </dependency>
       <!-- Manages all Jackson artifacts, including jackson-annotations,
            which since 2.20 is released without the patch digit and can no
            longer share a single version property with the other modules. -->
@@ -1230,6 +1357,19 @@
         <groupId>co.elastic.clients</groupId>
         <artifactId>elasticsearch-java</artifactId>
         <version>${es.version}</version>
+        <!-- Jackson 3 is Java 17 bytecode, so it can't load on the Java 11 runtime, and
+             only the client's optional Jackson3JsonpMapper uses it. GeoNetwork's
+             EsRestClient uses the Jackson 2 JacksonJsonpMapper (mapdojo/Gnos#677). -->
+        <exclusions>
+          <exclusion>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-core</artifactId>
+          </exclusion>
+          <exclusion>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+          </exclusion>
+        </exclusions>
       </dependency>
       <dependency>
         <groupId>org.apache.commons</groupId>
@@ -1662,7 +1802,7 @@
      request the list of hosts (but JPA cache db queries). -->
     <cors.allowedHosts>*</cors.allowedHosts>
 
-    <jetty.version>9.4.54.v20240208</jetty.version>
+    <jetty.version>9.4.58.v20250814</jetty.version>
     <jetty.file>jetty-distribution-${jetty.version}</jetty.file>
     <jetty.download>https://repo1.maven.org/maven2/org/eclipse/jetty/jetty-distribution/${jetty.version}/${jetty.file}.tar.gz</jetty.download>
 
@@ -1670,7 +1810,7 @@
     of Postgres is used and update pg.version if needed. -->
     <geotools.version>33.6</geotools.version>
     <jts.version>1.20.0</jts.version>
-    <pg.version>42.7.11</pg.version>
+    <pg.version>42.7.12</pg.version>
 
     <spring.version>5.3.39</spring.version>
     <spring.security.version>5.8.16</spring.security.version>
@@ -1692,7 +1832,11 @@
          NoClassDefFoundError masked as "java.io.IOException: closed". -->
     <pdfbox.version>3.0.3</pdfbox.version>
     <xmlunit.version>2.10.0</xmlunit.version>
-    <jackson.version>2.22.0</jackson.version>
+    <jackson.version>2.22.3</jackson.version>
+    <!-- One jdk18on version for every Bouncy Castle artifact; it overrides the one
+         PDFBox brings in. The unmaintained jdk15on artifacts are excluded from CAS and
+         Keycloak in dependencyManagement, as upstream does from 4.4.14 (#9641). -->
+    <bouncycastle.version>1.85</bouncycastle.version>
     <jsonpath.version>2.10.0</jsonpath.version>
     <flying-saucer>9.1.22</flying-saucer>
     <camel.version>2.25.1</camel.version>

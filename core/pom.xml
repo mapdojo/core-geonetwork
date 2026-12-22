@@ -51,9 +51,23 @@
       <groupId>org.tuckey</groupId>
       <artifactId>urlrewritefilter</artifactId>
     </dependency>
+    <!-- Core uses only org.eclipse.jetty.io and org.eclipse.jetty.util, so it no
+         longer brings in jetty-servlet, jetty-security and jetty-server
+         (mapdojo/Gnos#677). jetty-servlet brought the Servlet API with it: keep it
+         on the compile path of downstream modules. gn-web-app declares it provided
+         by the container. -->
+    <dependency>
+      <groupId>javax.servlet</groupId>
+      <artifactId>javax.servlet-api</artifactId>
+      <version>3.1.0</version>
+    </dependency>
     <dependency>
       <groupId>org.eclipse.jetty</groupId>
-      <artifactId>jetty-servlet</artifactId>
+      <artifactId>jetty-io</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.eclipse.jetty</groupId>
+      <artifactId>jetty-util</artifactId>
     </dependency>
     <dependency>
       <groupId>xalan</groupId>
