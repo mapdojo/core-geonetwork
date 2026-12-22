@@ -870,7 +870,8 @@
         <version>1.10.11</version>
         <!-- org.lz4:lz4-java is no longer maintained, and its last release still has
              CVE-2025-66566. Core and the web app take the maintained fork, with the same
-             net.jpountz packages, in its place (mapdojo/Gnos#677). -->
+             net.jpountz packages, in its place. 1.11.4 also fixes CVE-2026-106451 in
+             native library extraction (mapdojo/Gnos#677). -->
         <exclusions>
           <exclusion>
             <groupId>org.lz4</groupId>
@@ -881,7 +882,7 @@
       <dependency>
         <groupId>at.yawk.lz4</groupId>
         <artifactId>lz4-java</artifactId>
-        <version>1.10.1</version>
+        <version>1.11.4</version>
       </dependency>
       <dependency>
         <groupId>dlib</groupId>  <!--FIXME Handled by local repository -->
@@ -1848,7 +1849,7 @@
     of Postgres is used and update pg.version if needed. -->
     <geotools.version>33.6</geotools.version>
     <jts.version>1.20.0</jts.version>
-    <pg.version>42.7.12</pg.version>
+    <pg.version>42.7.15</pg.version>
 
     <spring.version>5.3.39</spring.version>
     <spring.security.version>5.8.16</spring.security.version>
@@ -1870,7 +1871,7 @@
          NoClassDefFoundError masked as "java.io.IOException: closed". -->
     <pdfbox.version>3.0.3</pdfbox.version>
     <xmlunit.version>2.10.0</xmlunit.version>
-    <jackson.version>2.22.3</jackson.version>
+    <jackson.version>2.22.4</jackson.version>
     <!-- One jdk18on version for every Bouncy Castle artifact; it overrides the one
          PDFBox brings in. The unmaintained jdk15on artifacts are excluded from CAS and
          Keycloak in dependencyManagement, as upstream does from 4.4.14 (#9641). -->
