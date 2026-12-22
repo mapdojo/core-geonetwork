@@ -40,7 +40,8 @@
        * db2
        * h2 (default)
        * jndi
-       * mysql
+       * mysql (the Gnos WAR does not ship MySQL Connector/J; supply the driver
+         separately. Gnos supports only SQL Server and H2 through jndi.)
        * oracle
        * postgres
        * postgres-postgis

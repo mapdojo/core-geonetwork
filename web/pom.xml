@@ -242,10 +242,8 @@
         </exclusion>
       </exclusions>
     </dependency>
-    <dependency>
-      <groupId>mysql</groupId>
-      <artifactId>mysql-connector-java</artifactId>
-    </dependency>
+    <!-- Gnos runs GeoNetwork on SQL Server or H2 through JNDI, so the WAR does not
+         ship MySQL Connector/J (CVE-2023-22102). config-db/mysql.xml stays unused. -->
     <!-- Not permitted under oracle licensing rules
     <dependency>
       <groupId>ojdbc</groupId>

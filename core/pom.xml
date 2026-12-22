@@ -365,10 +365,6 @@
       <artifactId>postgis-jdbc</artifactId>
     </dependency>
     <dependency>
-      <groupId>mysql</groupId>
-      <artifactId>mysql-connector-java</artifactId>
-    </dependency>
-    <dependency>
       <groupId>eu.medsea.mimeutil</groupId>
       <artifactId>mime-util</artifactId>
     </dependency>
@@ -554,7 +550,6 @@
     <dependency>
       <groupId>org.owasp.esapi</groupId>
       <artifactId>esapi</artifactId>
-      <version>2.5.4.0</version>
       <exclusions>
         <exclusion>
           <groupId>log4j</groupId>

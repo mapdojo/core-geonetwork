@@ -48,6 +48,12 @@
       <artifactId>wro4j-extensions</artifactId>
       <version>${wro.version}</version>
       <exclusions>
+        <!-- GeoNetwork configures no JSHint processor. The JSHint WebJar brings in
+             npm WebJars with open advisories (lodash, minimatch, shelljs). -->
+        <exclusion>
+          <groupId>org.webjars.npm</groupId>
+          <artifactId>jshint</artifactId>
+        </exclusion>
         <exclusion>
           <groupId>org.jruby</groupId>
           <artifactId>jruby-core</artifactId>
