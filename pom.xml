@@ -482,7 +482,9 @@
       <dependency>
         <groupId>com.github.librepdf</groupId>
         <artifactId>openpdf</artifactId>
-        <version>1.3.26</version>
+        <!-- The newest 1.3.x release, as upstream (geonetwork/core-geonetwork#9725);
+             MapFish print-lib 2.x is built against the 1.3 line. -->
+        <version>1.3.45</version>
       </dependency>
       <dependency>
         <groupId>org.apache.xmlgraphics</groupId>
@@ -1004,7 +1006,8 @@
       <dependency>
         <groupId>org.mapfish.print</groupId>
         <artifactId>print-lib</artifactId>
-        <version>2.3.6</version>
+        <!-- 2.3.7 fixes CVE-2026-120709, as upstream (geonetwork/core-geonetwork#9726). -->
+        <version>2.3.7</version>
         <exclusions>
           <exclusion>
             <groupId>log4j</groupId>
@@ -1439,7 +1442,9 @@
       <dependency>
         <groupId>com.nimbusds</groupId>
         <artifactId>nimbus-jose-jwt</artifactId>
-        <version>9.48</version>
+        <!-- Stay on the 9.37.x maintenance line: 9.38 through 10.0.1 are affected by
+             CVE-2025-53864, and 10.x is outside what Spring Security 5.8 is built on. -->
+        <version>9.37.4</version>
       </dependency>
       <!-- httpclient5 5.7 is built on httpcore5 5.5.1. 5.6.4 and later fix CVE-2026-71290. -->
       <dependency>
