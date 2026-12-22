@@ -407,6 +407,11 @@
       <groupId>org.tmatesoft.svnkit</groupId>
       <artifactId>svnkit</artifactId>
     </dependency>
+    <!-- SVNKit's LZ4 decompression, from the maintained fork (see the parent POM). -->
+    <dependency>
+      <groupId>at.yawk.lz4</groupId>
+      <artifactId>lz4-java</artifactId>
+    </dependency>
 
     <!-- Print service: MapFish -->
     <dependency>

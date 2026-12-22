@@ -427,7 +427,7 @@
       <dependency>
         <groupId>org.jsoup</groupId>
         <artifactId>jsoup</artifactId>
-        <version>1.23.1</version>
+        <version>1.23.2</version>
       </dependency>
 
       <!-- universal character set detector -->
@@ -862,6 +862,20 @@
         <groupId>org.tmatesoft.svnkit</groupId>
         <artifactId>svnkit</artifactId>
         <version>1.10.11</version>
+        <!-- org.lz4:lz4-java is no longer maintained, and its last release still has
+             CVE-2025-66566. Core and the web app take the maintained fork, with the same
+             net.jpountz packages, in its place (mapdojo/Gnos#677). -->
+        <exclusions>
+          <exclusion>
+            <groupId>org.lz4</groupId>
+            <artifactId>lz4-java</artifactId>
+          </exclusion>
+        </exclusions>
+      </dependency>
+      <dependency>
+        <groupId>at.yawk.lz4</groupId>
+        <artifactId>lz4-java</artifactId>
+        <version>1.10.1</version>
       </dependency>
       <dependency>
         <groupId>dlib</groupId>  <!--FIXME Handled by local repository -->
@@ -1278,7 +1292,25 @@
       <dependency>
         <groupId>org.apache.thrift</groupId>
         <artifactId>libthrift</artifactId>
-        <version>0.24.0</version>
+        <version>0.25.0</version>
+        <!-- Jena uses Thrift protocols and transports. Keep Jakarta Servlet 5
+             and Jakarta Annotations 2 off the Tomcat 9 classpath. -->
+        <exclusions>
+          <exclusion>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+          </exclusion>
+          <exclusion>
+            <groupId>jakarta.annotation</groupId>
+            <artifactId>jakarta.annotation-api</artifactId>
+          </exclusion>
+        </exclusions>
+      </dependency>
+      <!-- NetCDF brings in JDOM2 2.0.4. -->
+      <dependency>
+        <groupId>org.jdom</groupId>
+        <artifactId>jdom2</artifactId>
+        <version>2.0.6.1</version>
       </dependency>
       <dependency>
         <groupId>com.google.protobuf</groupId>
@@ -1815,7 +1847,7 @@
     <spring.version>5.3.39</spring.version>
     <spring.security.version>5.8.16</spring.security.version>
     <spring.jpa.version>2.7.18</spring.jpa.version>
-    <springboot.version>2.7.0</springboot.version>
+    <springboot.version>2.7.12</springboot.version>
     <springdoc.version>1.8.0</springdoc.version>
     <keycloak.version>18.0.2</keycloak.version>
     <hibernate.version>5.6.15.Final</hibernate.version>
