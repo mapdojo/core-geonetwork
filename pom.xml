@@ -969,6 +969,12 @@
         <artifactId>lz4-java</artifactId>
         <version>1.16.0</version>
       </dependency>
+      <!-- wro4j-extensions brings in Rhino 1.7.13 (GHSA-3w8q-xq97-5j7x). -->
+      <dependency>
+        <groupId>org.mozilla</groupId>
+        <artifactId>rhino</artifactId>
+        <version>1.7.15.1</version>
+      </dependency>
       <!-- ESAPI 2.7.0.0 and AntiSamy 1.7.8 fix the 2.5.4.0 Medium findings, as on the
            4.2.18 lane and upstream from 4.4.14 (geonetwork/core-geonetwork#9660). -->
       <dependency>
