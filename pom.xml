@@ -570,21 +570,104 @@
         <artifactId>xmlgraphics-commons</artifactId>
         <version>${fop.version}</version>
       </dependency>
+      <!-- One Batik version for every module the WAR bundles. FOP 2.12 is built on
+           Batik 1.20, which fixes CVE-2026-111792, CVE-2026-90993 and CVE-2026-44929;
+           AntiSamy and the direct batik-ext pin otherwise bring in 1.17 and 1.10
+           (mapdojo/Gnos#677). -->
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-anim</artifactId>
+        <version>${batik.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-awt-util</artifactId>
+        <version>${batik.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-bridge</artifactId>
+        <version>${batik.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-codec</artifactId>
+        <version>${batik.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-constants</artifactId>
+        <version>${batik.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-css</artifactId>
+        <version>${batik.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-dom</artifactId>
+        <version>${batik.version}</version>
+      </dependency>
       <dependency>
         <groupId>org.apache.xmlgraphics</groupId>
         <artifactId>batik-ext</artifactId>
-        <version>1.10</version>
+        <version>${batik.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-extension</artifactId>
+        <version>${batik.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-gvt</artifactId>
+        <version>${batik.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-i18n</artifactId>
+        <version>${batik.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-parser</artifactId>
+        <version>${batik.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-script</artifactId>
+        <version>${batik.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-shared-resources</artifactId>
+        <version>${batik.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-svg-dom</artifactId>
+        <version>${batik.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-svggen</artifactId>
+        <version>${batik.version}</version>
       </dependency>
       <dependency>
         <groupId>org.apache.xmlgraphics</groupId>
         <artifactId>batik-transcoder</artifactId>
-        <version>1.19</version>
+        <version>${batik.version}</version>
       </dependency>
-      <!-- fop-core 2.11 declares batik-transcoder 1.10; keep it in line with the other Batik 1.19 modules. -->
       <dependency>
         <groupId>org.apache.xmlgraphics</groupId>
-        <artifactId>batik-svggen</artifactId>
-        <version>1.19</version>
+        <artifactId>batik-util</artifactId>
+        <version>${batik.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.xmlgraphics</groupId>
+        <artifactId>batik-xml</artifactId>
+        <version>${batik.version}</version>
       </dependency>
       <!-- logging -->
       <dependency>
@@ -1329,11 +1412,11 @@
         <artifactId>nimbus-jose-jwt</artifactId>
         <version>9.37.4</version>
       </dependency>
-      <!-- httpclient5 5.6.2 is the first release built on httpcore5 5.4.3. -->
+      <!-- httpclient5 5.6.4 fixes CVE-2026-71290 and is built on httpcore5 5.4.3. -->
       <dependency>
         <groupId>org.apache.httpcomponents.client5</groupId>
         <artifactId>httpclient5</artifactId>
-        <version>5.6.2</version>
+        <version>5.6.4</version>
       </dependency>
       <dependency>
         <groupId>org.apache.httpcomponents.core5</groupId>
@@ -1348,12 +1431,12 @@
       <dependency>
         <groupId>org.apache.sshd</groupId>
         <artifactId>sshd-core</artifactId>
-        <version>2.12.0</version>
+        <version>2.20.0</version>
       </dependency>
       <dependency>
         <groupId>org.apache.sshd</groupId>
         <artifactId>sshd-common</artifactId>
-        <version>2.12.0</version>
+        <version>2.20.0</version>
       </dependency>
       <dependency>
         <groupId>io.airlift</groupId>
@@ -1865,7 +1948,9 @@
     <rootProjectDir>..</rootProjectDir>
     <wro.version>1.10.1</wro.version>
     <wro.debug>true</wro.debug>
-    <fop.version>2.11</fop.version>
+    <!-- FOP 2.12 fixes CVE-2026-71395, and also moves XML Graphics Commons to 2.12. -->
+    <fop.version>2.12</fop.version>
+    <batik.version>1.20</batik.version>
     <!-- Must track the pdfbox version that fop-pdf-images:${fop.version} itself depends on
          (see its POM), otherwise fox:external-document/PDF embedding fails at runtime with
          NoClassDefFoundError masked as "java.io.IOException: closed". -->
